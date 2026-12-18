@@ -6,13 +6,13 @@
 
 **QuWork 每日奖励内部 POC：先查状态、写前落账、领取后回读**
 
-> 当前版本：**v0.1.0**（脚本 2026-11-12 · Release 2026-11-24） · 认证方式：Bearer accessToken
+> 当前版本：**v0.2.0**（2026-12-18） · 认证方式：Bearer accessToken
 
 **[简体中文](README.md)** · [English](docs/README.en.md) · [繁體中文](docs/README.zh-Hant.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Português (BR)](docs/README.pt-BR.md)
 
 状态优先 · confirming 台账 · claim 回读 · Token 续期 · 多账号 · 可选推送
 
-<img src="https://img.shields.io/badge/Version-v0.1.0-2ea44f?style=for-the-badge&logo=github" alt="Version v0.1.0" />
+<img src="https://img.shields.io/badge/Version-v0.2.0-2ea44f?style=for-the-badge&logo=github" alt="Version v0.2.0" />
 <img src="https://img.shields.io/github/stars/L0NE-6/QuWork-Daily?style=for-the-badge&label=Stars&color=FFC75F&logo=github" alt="Stars" />
 <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+" />
 <img src="https://img.shields.io/badge/Qinglong-ready-4EAA25?style=for-the-badge" alt="Qinglong" />
@@ -45,7 +45,7 @@
 | **核心保护** | 提交前写入 `confirming` 台账，结果不明时下一轮只回查。 |
 | **输出** | `query`、`done`、`claimed`、`inactive`、`pending`、`failed`。 |
 | **部署** | Windows / Linux / 青龙 / 手工 GitHub Actions。 |
-| **发布状态** | `v0.1.0` 内部 POC，已发布 [GitHub Release](https://github.com/L0NE-6/QuWork-Daily/releases/tag/v0.1.0)。 |
+| **发布状态** | `v0.2.0`（2026-12-18，任务中心）。 |
 
 ---
 
@@ -72,12 +72,12 @@ QuWork Daily 是一个单文件每日奖励执行器。它不把“POST 已发�
 | 项目 | 当前值 |
 | :--- | :--- |
 | 基址 | `https://llm.rrzu.com` |
-| 客户端版本 | `1.6.0` |
+| 客户端版本 | `1.7.5` |
 | 状态 | `GET /api/user/daily-reward/status` |
 | 领取 | `POST /api/user/daily-reward/claim` |
 | 续期 | `GET /api/user/refresh` |
 | 环境头 | `X-QurWork-Env: prod` |
-| 版本头 | `X-QurWork-Version: 1.6.0` |
+| 版本头 | `X-QurWork-Version: 1.7.5` |
 
 ### 状态字段
 
@@ -105,6 +105,8 @@ QuWork Daily 是一个单文件每日奖励执行器。它不把“POST 已发�
 | `QUWORK_PROXY` | 否 | 全局 HTTP / HTTPS 代理 |
 | `QUWORK_STATE_DIR` | 否 | 状态目录，默认脚本目录 |
 | `QUWORK_QUERY_ONLY` | 否 | `1` 时只查询，不领取 |
+| `QUWORK_REDEEM_ORDER_ID` | 否 | 权益兑换订单号（纯数字 int64） |
+| `QUWORK_INVITE_CODE` | 否 | 绑定邀请码 |
 
 `QUWORK_ACCOUNTS` 可以是数组、单个账号对象或包含 `accounts` 数组的对象。脚本也会识别嵌套在 `secret`、`session`、`data`、`auth`、`user` 中的 `accessToken`、`access_token` 或 `token`。
 
@@ -335,10 +337,10 @@ QuWork-Daily/
 
 | 项目 | 当前值 |
 | :--- | :--- |
-| 脚本版本 | `v0.1.0` |
+| 脚本版本 | `v0.2.0` |
 | 脚本日期 | `2026-11-12` |
-| Git tag | [`v0.1.0`](https://github.com/L0NE-6/QuWork-Daily/releases/tag/v0.1.0) |
-| GitHub Release | [`v0.1.0`](https://github.com/L0NE-6/QuWork-Daily/releases/tag/v0.1.0)（2026-11-24） |
+| Git tag | `v0.2.0` |
+| GitHub Release | `v0.2.0`（2026-12-18） |
 | 协议状态 | `implemented_unverified` |
 
 发布门槛：
@@ -392,3 +394,15 @@ QuWork-Daily/
 <a href="https://star-history.com/#L0NE-6/QuWork-Daily&Date">
   <img src="https://api.star-history.com/svg?repos=L0NE-6/QuWork-Daily&type=Date" alt="QuWork Daily Star History" />
 </a>
+
+---
+
+## 任务中心（v0.2.0）
+
+签到后继续执行 best-effort 的任务中心项（失败只附注）：
+
+- 邀请概览：`GET /api/user/invite/summary` → 邀请码 / 已邀人数 / 累计积分
+- 月月送：`GET /api/user/benefit/monthly-gifts` → 列表条数
+- 权益兑换：`QUWORK_REDEEM_ORDER_ID`（纯数字 int64）→ `POST /api/user/benefit/redeem {"order_id": ...}`
+- 邀请码绑定：`QUWORK_INVITE_CODE` → `POST /api/user/activate {"invite_code": ..., "device_identifier": ..., "device_uuid": ""}`
+- 邀请好友（需新用户）与微信绑定（需扫码 OAuth）不在自动化范围

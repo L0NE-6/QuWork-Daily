@@ -131,6 +131,61 @@ class QuWorkDailyTests(unittest.TestCase):
             q.QuWorkClient(account(), self.state, session=session).checkin()
         self.assertIn("格式异常", str(raised.exception))
 
+    def test_task_center_snapshot_invite_and_monthly_gifts(self):
+        session = FakeSession([
+            FakeResponse(200, {"success": True, "data": {
+                "invite_code": "ABC123", "invited_count": 2, "points": 2000, "quota": 500}}),
+            FakeResponse(200, {"success": True, "data": {"list": [{"name": "月月送A"}]}}),
+        ])
+        client = q.QuWorkClient(account(), self.state, session=session)
+        invite = client.invite_summary()
+        self.assertEqual("ABC123", invite["invite_code"])
+        self.assertEqual(2, invite["invited_count"])
+        self.assertEqual(2000.0, invite["points"])
+        self.assertEqual(1, len(client.monthly_gifts()))
+        self.assertEqual(
+            ["/api/user/invite/summary", "/api/user/benefit/monthly-gifts"],
+            [call[1].replace(q.BASE, "") for call in session.calls],
+        )
+
+    def test_redeem_benefit_requires_int64_order_id_and_activate_invite(self):
+        session = FakeSession([
+            FakeResponse(200, {"success": True, "data": {"message": "兑换成功"}}),
+            FakeResponse(200, {"success": True, "data": {"message": "绑定成功"}}),
+        ])
+        client = q.QuWorkClient(account(), self.state, session=session)
+        self.assertEqual("兑换成功", client.redeem_benefit(12345))
+        self.assertEqual("绑定成功", client.activate_invite("INV-1", "dev-1"))
+        body = session.calls[0][2]["json"]
+        self.assertEqual({"order_id": 12345}, body)
+        self.assertEqual(
+            {"invite_code": "INV-1", "device_identifier": "dev-1", "device_uuid": ""},
+            session.calls[1][2]["json"],
+        )
+
+    def test_run_account_collects_task_snapshot_and_env_actions(self):
+        session = FakeSession([
+            FakeResponse(200, status_payload(claimed=True)),
+            FakeResponse(200, {"success": True, "data": {
+                "invite_code": "ABC123", "invited_count": 1, "points": 1000, "quota": 0}}),
+            FakeResponse(200, {"success": True, "data": {"list": []}}),
+            FakeResponse(200, {"success": True, "data": {"message": "兑换成功"}}),
+            FakeResponse(200, {"success": True, "data": {"message": "绑定成功"}}),
+        ])
+        with mock.patch.object(q, "requests", mock.Mock()) as fake_requests:
+            fake_requests.Session.return_value = session
+            with mock.patch.dict("os.environ", {
+                "QUWORK_REDEEM_ORDER_ID": "12345",
+                "QUWORK_INVITE_CODE": "INV-9",
+            }, clear=False):
+                result = q.run_account(account(), self.state)
+        self.assertEqual("done", result["outcome"])
+        self.assertEqual("ABC123", result["invite"]["invite_code"])
+        self.assertEqual(0, result["monthly_gifts"])
+        self.assertIn("邀请码 ABC123", result["message"])
+        self.assertIn("权益兑换：兑换成功", result["message"])
+        self.assertIn("邀请码绑定：绑定成功", result["message"])
+
 
 if __name__ == "__main__":
     unittest.main()

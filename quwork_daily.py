@@ -26,14 +26,18 @@ from typing import Any
 import requests
 
 
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 BASE = "https://llm.rrzu.com"
-CLIENT_VERSION = "1.6.0"
+CLIENT_VERSION = "1.7.5"
 USER_AGENT = "QuWork/%s" % CLIENT_VERSION
 
 STATUS_PATH = "/api/user/daily-reward/status"
 CLAIM_PATH = "/api/user/daily-reward/claim"
 REFRESH_PATH = "/api/user/refresh"
+INVITE_SUMMARY_PATH = "/api/user/invite/summary"
+ACTIVATE_PATH = "/api/user/activate"
+MONTHLY_GIFTS_PATH = "/api/user/benefit/monthly-gifts"
+REDEEM_PATH = "/api/user/benefit/redeem"
 
 HERE = Path(__file__).resolve().parent
 STATE_PATH = Path(os.getenv("QUWORK_STATE_DIR", str(HERE))) / ".quwork_state.json"
@@ -448,6 +452,41 @@ class QuWorkClient:
         }
 
 
+    def invite_summary(self) -> dict[str, Any]:
+        """任务中心：邀请概览（邀请码 / 已邀人数 / 已获积分）。"""
+        status, payload = self.request("GET", INVITE_SUMMARY_PATH)
+        data = self.data(status, payload, "邀请概览查询")
+        return {
+            "invite_code": str(data.get("invite_code") or "").strip(),
+            "invited_count": int(as_float(data.get("invited_count")) or 0),
+            "points": as_float(data.get("points")) or 0.0,
+            "quota": as_float(data.get("quota")) or 0.0,
+        }
+
+    def monthly_gifts(self) -> list[Any]:
+        """任务中心：月月送活动列表。"""
+        status, payload = self.request("GET", MONTHLY_GIFTS_PATH)
+        data = self.data(status, payload, "月月送查询")
+        items = data.get("list")
+        return items if isinstance(items, list) else []
+
+    def redeem_benefit(self, order_id: int) -> str:
+        """任务中心：权益兑换（服务端要 int64 的 order_id，不是兑换码字符串）。"""
+        status, payload = self.request("POST", REDEEM_PATH, {"order_id": int(order_id)})
+        data = self.data(status, payload, "权益兑换")
+        return str(data.get("message") or payload.get("message") or "兑换成功")
+
+    def activate_invite(self, invite_code: str, device_identifier: str) -> str:
+        """任务中心：绑定邀请码（新账号补绑，设备标识用 uid 或 token 派生）。"""
+        status, payload = self.request("POST", ACTIVATE_PATH, {
+            "invite_code": str(invite_code),
+            "device_identifier": str(device_identifier),
+            "device_uuid": "",
+        })
+        data = self.data(status, payload, "邀请码绑定")
+        return str(data.get("message") or payload.get("message") or "绑定成功")
+
+
 def merge_cached_token(account: dict[str, Any], state: dict[str, Any]) -> None:
     cached = state["accounts"].get(str(account["_key"]))
     if isinstance(cached, dict) and str(cached.get("accessToken") or "").strip():
@@ -463,6 +502,43 @@ def run_account(account: dict[str, Any], state: dict[str, Any], query_only: bool
             return {"name": label, "outcome": "query", "status": status, "message": "查询成功"}
         result = client.checkin()
         result["name"] = label
+        notes: list[str] = []
+        try:
+            invite = client.invite_summary()
+            result["invite"] = invite
+            if invite.get("invite_code"):
+                notes.append("邀请码 %s（已邀 %d 人，累计 %.0f 积分）" % (
+                    invite["invite_code"], invite["invited_count"], invite["points"]))
+        except Exception as exc:
+            result["invite_error"] = str(exc)[:160]
+        try:
+            gifts = client.monthly_gifts()
+            result["monthly_gifts"] = len(gifts)
+            if gifts:
+                notes.append("月月送 %d 项" % len(gifts))
+        except Exception as exc:
+            result["monthly_gifts_error"] = str(exc)[:160]
+        order_id = os.getenv("QUWORK_REDEEM_ORDER_ID", "").strip()
+        if order_id:
+            try:
+                if not order_id.isdigit() or int(order_id) <= 0:
+                    notes.append("权益兑换跳过：QUWORK_REDEEM_ORDER_ID 需为正整数订单号")
+                else:
+                    notes.append("权益兑换：%s" % client.redeem_benefit(int(order_id)))
+            except Exception as exc:
+                notes.append("权益兑换失败：%s" % str(exc)[:160])
+        invite_code = os.getenv("QUWORK_INVITE_CODE", "").strip()
+        if invite_code:
+            try:
+                device_id = str(account.get("uid") or "").strip()
+                if not device_id:
+                    device_id = hashlib.sha256(client.token.encode("utf-8")).hexdigest()[:16]
+                notes.append("邀请码绑定：%s" % client.activate_invite(invite_code, device_id))
+            except Exception as exc:
+                notes.append("邀请码绑定失败：%s" % str(exc)[:160])
+        if notes:
+            result["tasks"] = notes
+            result["message"] = "%s；%s" % (result.get("message", ""), "；".join(notes))
         return result
     except Exception as exc:
         return {"name": label, "outcome": "failed", "message": str(exc)[:300]}
@@ -503,6 +579,8 @@ def main(argv: list[str] | None = None) -> int:
         print("  QUWORK_ACCESS_TOKEN    单账号 accessToken")
         print("  QUWORK_PROXY           可选 HTTP/HTTPS 代理")
         print("  QUWORK_STATE_DIR       可选状态目录")
+        print("  QUWORK_REDEEM_ORDER_ID 可选：权益兑换订单号（纯数字 int64）")
+        print("  QUWORK_INVITE_CODE     可选：绑定邀请码")
         print("  QYWX_TOKEN / PLUSPLUS_TOKEN  可选推送")
         return 0
     query_only = "--query" in argv or truthy(os.getenv("QUWORK_QUERY_ONLY", "0"))

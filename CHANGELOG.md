@@ -1,5 +1,12 @@
 # 更新日志
 
+## v0.2.0（2026-12-18）
+
+- 任务中心（best-effort）：签到后读取 `GET /api/user/invite/summary` 邀请概览与 `GET /api/user/benefit/monthly-gifts` 月月送列表。
+- 新增 `QUWORK_REDEEM_ORDER_ID`（权益兑换，`POST /api/user/benefit/redeem`，int64 订单号）与 `QUWORK_INVITE_CODE`（`POST /api/user/activate` 绑定邀请码）环境变量。
+- 任务中心失败只附注，不影响每日奖励结论；新增离线测试。
+- 客户端版本头升至 `1.7.5`（平台已要求 ≥ 1.6.5，旧 1.6.0 会回 client_version_too_low）。
+
 ## v0.1.0（2026-11-12）
 
 - 内部 POC：每日奖励先查状态，再领取，最后回读 `claimed=true`。
