@@ -6,13 +6,13 @@
 
 **QuWork 每日奖励内部 POC：先查状态、写前落账、领取后回读**
 
-> 当前版本：**v0.2.0**（2026-12-18） · 认证方式：Bearer accessToken
+> 当前版本：**v0.2.1**（2026-12-29） · 认证方式：Bearer accessToken
 
 **[简体中文](README.md)** · [English](docs/README.en.md) · [繁體中文](docs/README.zh-Hant.md) · [日本語](docs/README.ja.md) · [한국어](docs/README.ko.md) · [Português (BR)](docs/README.pt-BR.md)
 
 状态优先 · confirming 台账 · claim 回读 · Token 续期 · 多账号 · 可选推送
 
-<img src="https://img.shields.io/badge/Version-v0.2.0-2ea44f?style=for-the-badge&logo=github" alt="Version v0.2.0" />
+<img src="https://img.shields.io/badge/Version-v0.2.1-2ea44f?style=for-the-badge&logo=github" alt="Version v0.2.1" />
 <img src="https://img.shields.io/github/stars/L0NE-6/QuWork-Daily?style=for-the-badge&label=Stars&color=FFC75F&logo=github" alt="Stars" />
 <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.10+" />
 <img src="https://img.shields.io/badge/Qinglong-ready-4EAA25?style=for-the-badge" alt="Qinglong" />
@@ -43,9 +43,9 @@
 | **用途** | 查询 QuWork 每日奖励状态，必要时领取，并在领取后回读确认。 |
 | **输入** | `QUWORK_ACCOUNTS` 或 `QUWORK_ACCESS_TOKEN`。 |
 | **核心保护** | 提交前写入 `confirming` 台账，结果不明时下一轮只回查。 |
-| **输出** | `query`、`done`、`claimed`、`inactive`、`pending`、`failed`。 |
+| **输出** | `query`、`done`、`claimed`、`inactive`、`ineligible`、`pending`、`failed`。 |
 | **部署** | Windows / Linux / 青龙 / 手工 GitHub Actions。 |
-| **发布状态** | `v0.2.0`（2026-12-18，任务中心）。 |
+| **发布状态** | `v0.2.1`（2026-12-29，wechat_required 判定）。 |
 
 ---
 
@@ -56,7 +56,7 @@ QuWork Daily 是一个单文件每日奖励执行器。它不把“POST 已发�
 
 1. 读取账号与本地续期后的 access token。
 2. 查询每日奖励状态。
-3. 已领取直接完成，不可领取返回中性状态。
+3. 已领取直接完成；`wechat_required=true` 时返回 `ineligible`（需先在 QuWork 客户端绑定微信）；不可领取返回中性状态。
 4. 可领取时先保存 `confirming` 台账，再提交 claim。
 5. 重新查询状态，只有 `claimed=true` 且 `next_refresh_at` 未变化才确认成功。
 
@@ -85,6 +85,7 @@ QuWork Daily 是一个单文件每日奖励执行器。它不把“POST 已发�
 | :--- | :--- | :--- |
 | `claimed` | boolean | 今日是否已领取 |
 | `can_claim` | boolean | 当前是否允许领取 |
+| `wechat_required` | boolean | 今日签到是否要求先绑定微信；为 true 时不提交 claim，直接返回 `ineligible` |
 | `points` | number | 当前积分余额 |
 | `consecutive_days` | integer | 连续领取天数 |
 | `next_refresh_at` | timestamp | 下一周期刷新时间 |
@@ -337,10 +338,10 @@ QuWork-Daily/
 
 | 项目 | 当前值 |
 | :--- | :--- |
-| 脚本版本 | `v0.2.0` |
-| 脚本日期 | `2026-11-12` |
-| Git tag | `v0.2.0` |
-| GitHub Release | `v0.2.0`（2026-12-18） |
+| 脚本版本 | `v0.2.1` |
+| 脚本日期 | `2026-12-29` |
+| Git tag | `v0.2.1` |
+| GitHub Release | `v0.2.1`（2026-12-29） |
 | 协议状态 | `implemented_unverified` |
 
 发布门槛：

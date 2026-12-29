@@ -5,7 +5,8 @@ QuWork 每日奖励脚本（内部 POC，未公开发版）。
 
 流程：
   1. GET  /api/user/daily-reward/status
-  2. 已领取直接结束；不可领取返回中性状态
+  2. 已领取直接结束；wechat_required=true 返回 ineligible（需先在客户端绑定微信）；
+     不可领取返回中性状态
   3. 首次提交前先落 confirming 状态，进程中断也不会盲目重领
   4. POST /api/user/daily-reward/claim
   5. 再次 GET status，只有 claimed=true 且 resetAt 未变化才确认成功
@@ -26,7 +27,7 @@ from typing import Any
 import requests
 
 
-VERSION = "0.2.0"
+VERSION = "0.2.1"
 BASE = "https://llm.rrzu.com"
 CLIENT_VERSION = "1.7.5"
 USER_AGENT = "QuWork/%s" % CLIENT_VERSION
@@ -370,6 +371,7 @@ class QuWorkClient:
         return {
             "claimed": fields["claimed"],
             "can_claim": fields["can_claim"],
+            "wechat_required": data.get("wechat_required") is True,
             "points": points,
             "streak": int(streak),
             "reset_at": reset_at,
@@ -402,6 +404,12 @@ class QuWorkClient:
             }
         if not before["can_claim"] or before["reset_at"] <= now_ms():
             return {"outcome": "inactive", "status": before, "message": "当前没有可领取的每日奖励"}
+        if before.get("wechat_required"):
+            return {
+                "outcome": "ineligible",
+                "status": before,
+                "message": "今日签到需先在 QuWork 客户端绑定微信",
+            }
 
         self._save_claim(before["reset_at"], "confirming")
         try:
@@ -615,10 +623,11 @@ def main(argv: list[str] | None = None) -> int:
     pending = sum(1 for result in results if result.get("outcome") == "pending")
     claimed = sum(1 for result in results if result.get("outcome") == "claimed")
     inactive = sum(1 for result in results if result.get("outcome") == "inactive")
+    ineligible = sum(1 for result in results if result.get("outcome") == "ineligible")
     done = sum(1 for result in results if result.get("outcome") == "done")
     summary = (
-        "QuWork：claimed=%d, done=%d, inactive=%d, pending=%d, failed=%d"
-        % (claimed, done, inactive, pending, failed)
+        "QuWork：claimed=%d, done=%d, inactive=%d, ineligible=%d, pending=%d, failed=%d"
+        % (claimed, done, inactive, ineligible, pending, failed)
     )
     print(summary)
     push_text("QuWork Daily", "\n".join(

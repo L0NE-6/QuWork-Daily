@@ -74,6 +74,17 @@ class QuWorkDailyTests(unittest.TestCase):
         self.assertEqual("done", result["outcome"])
         self.assertEqual(["GET"], [row[0] for row in session.calls])
 
+    def test_wechat_required_is_ineligible_without_post(self):
+        payload = status_payload(False, True)
+        payload["data"]["wechat_required"] = True
+        session = FakeSession([FakeResponse(200, payload)])
+        result = q.QuWorkClient(account(), self.state, session=session).checkin()
+        self.assertEqual("ineligible", result["outcome"])
+        self.assertTrue(result["status"]["wechat_required"])
+        self.assertIn("绑定微信", result["message"])
+        self.assertEqual(["GET"], [row[0] for row in session.calls])
+        self.assertNotIn("quwork:1", self.state["claims"])
+
     def test_claim_is_confirmed_by_status_readback(self):
         session = FakeSession([
             FakeResponse(200, status_payload(False, True, points=100)),

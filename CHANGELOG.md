@@ -1,5 +1,11 @@
 # 更新日志
 
+## v0.2.1（2026-12-29）
+
+- 每日奖励状态新增 `wechat_required` 判定：为 `true` 时不提交 claim，直接返回 `ineligible`（提示先在 QuWork 客户端绑定微信），避免无意义的领取请求。
+- 汇总行补充 `ineligible` 计数。
+- 新增离线测试（仅 GET 状态、不 POST、不写 `confirming` 台账）。
+
 ## v0.2.0（2026-12-18）
 
 - 任务中心（best-effort）：签到后读取 `GET /api/user/invite/summary` 邀请概览与 `GET /api/user/benefit/monthly-gifts` 月月送列表。
